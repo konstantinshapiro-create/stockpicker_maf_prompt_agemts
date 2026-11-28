@@ -1,0 +1,20 @@
+# Render Blueprint: New -> Blueprint in the Render dashboard, then pick this repo.
+services:
+  - type: web
+    name: stock-picker-maf
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.13"
+      # Render asks for these values when you create the Blueprint (sync: false = not stored in this file).
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: SERPER_API_KEY
+        sync: false
+      - key: APP_USERNAME
+        sync: false
+      - key: APP_PASSWORD
+        sync: false

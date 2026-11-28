@@ -1,0 +1,7 @@
+agent-framework-core==1.24.0
+agent-framework-openai==1.18.0
+agent-framework-declarative==1.4.1
+gradio==6.31.0
+python-dotenv==1.2.4
+requests==2.34.2
+yfinance==1.7.0

@@ -1,0 +1,27 @@
+[project]
+name = "stock_picker_maf_declarative"
+version = "0.1.0"
+description = "stock_picker using Microsoft Agent Framework declarative (YAML) prompt agents"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "agent-framework-core>=1.23.0",
+    "agent-framework-openai>=1.17.0",
+    "agent-framework-declarative>=1.4.1",
+    "python-dotenv>=1.0.1",
+    "requests>=2.32.3",
+    "yfinance>=0.2.50",
+    "gradio>=6.31.0",
+]
+
+[project.scripts]
+stock_picker = "stock_picker_maf_declarative.main:run"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "debugpy>=1.8.22",
+    "pytest>=9.2.0",
+]
