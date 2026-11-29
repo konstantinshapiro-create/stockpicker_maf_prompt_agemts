@@ -91,6 +91,7 @@ async def pick(sector: str, buy: bool):
 
     lines: list[str] = []
     rows: list[list[str]] = []
+    pick_report: list[str] = [""]  # step 3's result, shown between the step 3 and step 4 lines
     updated = asyncio.Event()
 
     def log(message: str) -> None:
@@ -102,11 +103,19 @@ async def pick(sector: str, buy: bool):
         rows[:] = [[c.get("ticker", ""), c.get("name", ""), c.get("price", ""), c.get("reason", "")] for c in companies]
         updated.set()
 
-    def view(decision: str = "", ctx: OrderContext | None = None):
-        # Step 1 lines go above the selected-stocks table, steps 2-4 below it.
-        split = next((i for i, line in enumerate(lines) if line.startswith("[2/")), len(lines))
-        before = "\n\n".join(lines[:split]) or "Starting..."
-        after = "\n\n".join(lines[split:])
+    def on_decision(text: str) -> None:
+        pick_report[0] = text
+        updated.set()
+
+    def view(decision: str | None = None, ctx: OrderContext | None = None):
+        # Step 1 lines, the selected-stocks table, steps 2-3, step 3's pick, then step 4.
+        def start(step: str) -> int:
+            return next((i for i, line in enumerate(lines) if line.startswith(step)), len(lines))
+
+        two, four = start("[2/"), start("[4/")
+        before = "\n\n".join(lines[:two]) or "Starting..."
+        middle = "\n\n".join(lines[two:four])
+        after = "\n\n".join(lines[four:])
         can_confirm = bool(ctx and ctx.preview)
         if can_confirm:
             PENDING.clear()  # a new run supersedes older previews (the broker cancels them too)
@@ -115,8 +124,9 @@ async def pick(sector: str, buy: bool):
         return (
             before,
             gr.update(value=rows, visible=bool(rows)),
+            middle,
+            pick_report[0] if decision is None else decision,
             after,
-            decision,
             gr.update(visible=ctx is not None),
             ticket_markdown(ctx) if ctx else "",
             "",
@@ -126,7 +136,9 @@ async def pick(sector: str, buy: bool):
             gr.update(value=ctx.preview.quantity if can_confirm else None, visible=can_confirm, interactive=can_confirm),
         )
 
-    task = asyncio.create_task(run_pipeline(sector, log=log, on_companies=on_companies, buy=buy))
+    task = asyncio.create_task(
+        run_pipeline(sector, log=log, on_companies=on_companies, buy=buy, on_decision=on_decision)
+    )
     while not task.done():
         yield view()
         updated.clear()
@@ -138,7 +150,8 @@ async def pick(sector: str, buy: bool):
     try:
         result = task.result()
     except Exception as e:  # show the failure in the UI instead of a generic error
-        yield view(f"**Run failed:** {e}")
+        lines.append(f"**Run failed:** {e}")  # shown under the step that failed, keeping any pick already shown
+        yield view()
         return
     lines.append("Waiting for your order confirmation below." if result.order and result.order.preview else "Done.")
     yield view(result.decision, result.order)
@@ -201,18 +214,16 @@ async def confirm(preview_id: str | None, quantity):
     if ctx is None:  # already handled (e.g. a second click) or superseded by a newer run
         yield order_closed(gr.update())
         return
-    changed = apply_shares(ctx, quantity)
-    if changed:  # the share count was edited but the ticket wasn't updated yet: show the new ticket first
-        if order_ctx in changed:
-            changed[order_status] = (
-                f"Ticket updated to **{int(quantity)} shares**. Review it and click **Confirm order** again."
-            )
+    # The share count was edited without pressing Enter: re-preview for it and place that order in the same click.
+    changed = apply_shares(ctx, quantity) or {}
+    if changed and order_ctx not in changed:  # the new count breaks a rule: show why and place nothing
         yield changed
         return
 
     PENDING.pop(ctx.preview.preview_id, None)
     off = gr.update(interactive=False)
-    yield {order_status: "Placing the SIMULATED order...", confirm_btn: off, cancel_btn: off, shares: off, order_ctx: None}
+    placing = f"Placing the SIMULATED order for **{ctx.preview.quantity} {ctx.ticker}**..."
+    yield {**changed, order_status: placing, confirm_btn: off, cancel_btn: off, shares: off, order_ctx: None}
     try:
         order = await execute_order(ctx)
     except OrderError as e:
@@ -248,9 +259,11 @@ with gr.Blocks(title="Stock Picker (Microsoft Agent Framework)") as demo:
         "A run takes about 1-2 minutes.\n\n" + DISCLAIMER
     )
     with gr.Row():
-        sector = gr.Dropdown(SECTORS, value="Technology", label="Sector", allow_custom_value=True, scale=3)
+        # One column for the Sector box and the button, so the button sits under it at the same width.
+        with gr.Column(scale=3):
+            sector = gr.Dropdown(SECTORS, value="Technology", label="Sector", allow_custom_value=True)
+            run_btn = gr.Button("Pick a stock", variant="primary")
         buy = gr.Checkbox(value=True, label="Simulate buy", scale=1)
-        run_btn = gr.Button("Pick a stock", variant="primary", scale=1)
     progress = gr.Markdown(label="Progress")
     selected = gr.Dataframe(
         visible=False,
@@ -259,8 +272,9 @@ with gr.Blocks(title="Stock Picker (Microsoft Agent Framework)") as demo:
         interactive=False,
         wrap=True,
     )
-    progress_after = gr.Markdown(label="Progress")
-    decision = gr.Markdown(label="Decision")
+    progress_middle = gr.Markdown(label="Progress")  # steps 2-3
+    decision = gr.Markdown(label="Decision")  # step 3's pick, shown as soon as step 3 finishes
+    progress_after = gr.Markdown(label="Progress")  # step 4
 
     with gr.Group(visible=False) as order_box:
         gr.Markdown("### Order ticket (SIMULATED)")
@@ -283,7 +297,7 @@ with gr.Blocks(title="Stock Picker (Microsoft Agent Framework)") as demo:
         pick,
         inputs=[sector, buy],
         outputs=[
-            progress, selected, progress_after, decision,
+            progress, selected, progress_middle, decision, progress_after,
             order_box, ticket, order_status, confirm_btn, cancel_btn, order_ctx, shares,
         ],
     )

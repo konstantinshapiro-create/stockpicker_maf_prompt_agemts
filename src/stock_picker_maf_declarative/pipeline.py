@@ -81,6 +81,19 @@ def validate_selected_companies(companies: dict) -> list[str]:
     return problems
 
 
+def picked_ticker(first_line: str, tickers: list[str]) -> str | None:
+    """Which of `tickers` the decision's first line names, e.g. "## Pick: Acme Corp (ACME)".
+
+    The model doesn't always use that format ("## Pick: NET (Cloudflare, Inc.)" happened), so accept the ticker
+    in parentheses first, else as a whole uppercase word. If several appear, the earliest one wins.
+    """
+    for pattern in (r"\(\s*{}\s*\)", r"(?<![A-Za-z0-9.]){}(?![A-Za-z0-9])"):
+        found = [(m.start(), t) for t in tickers if (m := re.search(pattern.format(re.escape(t)), first_line))]
+        if found:
+            return min(found)[1]
+    return None
+
+
 def _write(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
@@ -118,11 +131,13 @@ async def run_pipeline(
     log: Callable[[str], None] = print,
     on_companies: Callable[[list[dict]], None] | None = None,
     buy: bool = True,
+    on_decision: Callable[[str], None] | None = None,
 ) -> PipelineResult:
     """Run find -> research -> pick, then (if `buy`) prepare a SIMULATED order preview.
 
-    `log` receives progress lines and `on_companies` the selected companies once they pass the guardrails
-    (the Gradio app streams both). The order is only placed later, by execute_order(), after the user confirms.
+    `log` receives progress lines, `on_companies` the selected companies once they pass the guardrails and
+    `on_decision` the pick report as soon as step 3 finishes (the Gradio app streams all three).
+    The order is only placed later, by execute_order(), after the user confirms.
     """
     agents = load_agents()
     history = load_history()
@@ -186,9 +201,11 @@ async def run_pipeline(
         prompt += f"\nAlready picked in earlier runs, do not pick: {', '.join(seen['picked'])}."
     decision = await agents["stock_picker"].run(prompt)
     _write(output_dir / "decision.md", decision.text)
+    if on_decision:
+        on_decision(decision.text)
 
     first_line = decision.text.strip().splitlines()[0] if decision.text.strip() else ""
-    picked = next((t for t in tickers if f"({t})" in first_line), None)
+    picked = picked_ticker(first_line, tickers)
     save_history(history, sector, tickers, picked)
 
     if not buy:
