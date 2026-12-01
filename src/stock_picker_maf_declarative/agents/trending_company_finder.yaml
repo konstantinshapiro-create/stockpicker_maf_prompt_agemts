@@ -15,7 +15,7 @@ instructions: |
   - Use search_web to find the latest news.
   - Get the current stock price for each company with get_stock_price, and use only the price it returns.
   - If get_stock_price finds no data for a ticker, the ticker is wrong or delisted: drop that company and find another.
-  - get_stock_price also reports the exchange. Keep only companies whose exchange is NYSE; drop Nasdaq and others and find replacements.
+  - get_stock_price also reports the exchange. Keep only companies whose exchange is NYSE or NASDAQ;  drop others and find replacements.
   - Never choose a ticker you are told was already covered.
 model:
   id: gpt-4o-mini
