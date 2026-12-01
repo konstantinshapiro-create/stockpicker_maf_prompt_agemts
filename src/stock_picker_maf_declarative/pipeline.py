@@ -53,10 +53,13 @@ REQUIRED_COMPANY_COUNT = 3
 ALLOWED_EXCHANGES = ("NYSE", "Nasdaq")
 
 
-def _is_allowed_exchange(ticker: str) -> bool:
-    """True if the ticker is listed on the NYSE or Nasdaq (NYSE American and others don't count)."""
-    info = get_stock_price(ticker)
-    return any(f"Exchange: {name}." in info for name in ALLOWED_EXCHANGES)
+def _exchange_check(ticker: str) -> tuple[bool | None, str]:
+    """(allowed, reply): True if listed on the NYSE or Nasdaq, False if listed elsewhere (e.g. NYSE American),
+    None if the lookup itself failed. `reply` is what get_stock_price said, for error messages."""
+    reply = get_stock_price(ticker)
+    if "Exchange:" not in reply:
+        return None, reply
+    return any(f"Exchange: {name}." in reply for name in ALLOWED_EXCHANGES), reply
 
 
 def _current_price(ticker: str) -> str | None:
@@ -78,7 +81,15 @@ def validate_selected_companies(companies: dict) -> list[str]:
     duplicates = sorted({t for t in tickers if tickers.count(t) > 1})
     if duplicates:
         problems.append(f"Duplicate tickers: {', '.join(duplicates)}. Each company must be different.")
-    rejected = [t for t in dict.fromkeys(tickers) if not t or not _is_allowed_exchange(t)]
+    rejected, failed = [], []
+    for t in dict.fromkeys(tickers):
+        allowed, reply = _exchange_check(t) if t else (False, "")
+        if allowed is None:
+            failed.append(f"{t} ({reply})")
+        elif not allowed:
+            rejected.append(t)
+    if failed:
+        problems.append(f"Could not look up the exchange for: {'; '.join(failed)}.")
     if rejected:
         problems.append(
             f"These tickers are not listed on the NYSE or Nasdaq: {', '.join(rejected)}. "

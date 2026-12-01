@@ -1,6 +1,7 @@
 """Gradio web UI for the stock picker. Entry point for Hugging Face Spaces (and `uv run app.py` locally)."""
 
 import asyncio
+import logging
 import os
 import sys
 import warnings
@@ -9,6 +10,8 @@ from pathlib import Path
 warnings.filterwarnings("ignore", message=r".*experimental.*")  # declarative agents are marked experimental
 # powerfx prints a non-ASCII check mark on import, which crashes on Windows consoles using cp1252.
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+# Log lines go to stderr, which hosts like Render show in their Logs tab.
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 sys.path.insert(0, str(Path(__file__).parent / "src"))  # Spaces runs app.py without installing the package
 

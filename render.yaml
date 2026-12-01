@@ -9,6 +9,9 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.13"
+      # Write print() output straight away, so lines show up in Render's Logs tab immediately.
+      - key: PYTHONUNBUFFERED
+        value: "1"
       # Render asks for these values when you create the Blueprint (sync: false = not stored in this file).
       - key: OPENAI_API_KEY
         sync: false
