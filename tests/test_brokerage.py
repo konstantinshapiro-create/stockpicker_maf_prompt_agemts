@@ -192,3 +192,16 @@ def test_spread_and_slippage_raise_the_price(tmp_path, prices, clock):
     quote = broker.quote("ACME")
     assert (quote["bid"], quote["ask"]) == (99.95, 100.05)
     assert broker.preview("ACME", 1).est_price == 100.1  # 100.05 * 1.0005
+
+
+def test_reset_empties_portfolio_and_restores_starting_cash(broker):
+    broker.place(confirmed(broker).preview_id)
+    pending = broker.preview("BETA", 5)
+    broker.reset()
+
+    summary = broker.account_summary()
+    assert summary["cash"] == 100_000
+    assert summary["positions"] == []
+    assert broker.load()["orders"] == []
+    with pytest.raises(OrderError):
+        broker.confirm(pending.preview_id)

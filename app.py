@@ -35,6 +35,9 @@ DISCLAIMER = (
     "This is a demo and **not financial advice**. Orders are **simulated** in a paper-trading portfolio; "
     "nothing is ever bought.*"
 )
+# Keep the main action buttons compact instead of stretching across their column.
+CSS = ".narrow-btn { width: 150px !important; min-width: 150px !important; max-width: 150px !important; flex: none !important; }"
+
 PORTFOLIO_HEADERS = ["Ticker", "Shares", "Avg cost", "Last price", "Market value"]
 
 # Orders waiting for Confirm/Cancel, by preview_id. The browser state only holds the id, because the
@@ -243,6 +246,15 @@ async def confirm(preview_id: str | None, quantity):
     yield order_closed(status + "\n\n" + order.get("agent_confirmation", ""))
 
 
+def reset_portfolio():
+    """User clicked Reset: empty the paper portfolio and put cash back to the starting amount."""
+    PENDING.clear()
+    REPLACED.clear()
+    broker = get_broker()
+    broker.reset()
+    return {**order_closed(f"Portfolio reset: no positions, cash {money(broker.config.starting_cash)}."), ticket: ""}
+
+
 def cancel(preview_id: str | None):
     ctx = find_pending(preview_id)
     if ctx is not None:
@@ -262,7 +274,7 @@ with gr.Blocks(title="Stock Picker (Microsoft Agent Framework)") as demo:
         # One column for the Sector box and the button, so the button sits under it at the same width.
         with gr.Column(scale=3):
             sector = gr.Dropdown(SECTORS, value="Technology", label="Sector", allow_custom_value=True)
-            run_btn = gr.Button("Pick a stock", variant="primary")
+            run_btn = gr.Button("Pick a stock", variant="primary", elem_classes="narrow-btn")
         buy = gr.Checkbox(value=True, label="Simulate buy", scale=1)
     progress = gr.Markdown(label="Progress")
     selected = gr.Dataframe(
@@ -290,6 +302,7 @@ with gr.Blocks(title="Stock Picker (Microsoft Agent Framework)") as demo:
     gr.Markdown("### Paper portfolio (SIMULATED)")
     portfolio_summary = gr.Markdown()
     portfolio_table = gr.Dataframe(headers=PORTFOLIO_HEADERS, interactive=False)
+    reset_btn = gr.Button("Reset portfolio", variant="stop", elem_classes="narrow-btn")
 
     order_ctx = gr.State(None)
 
@@ -308,6 +321,7 @@ with gr.Blocks(title="Stock Picker (Microsoft Agent Framework)") as demo:
     shares.submit(set_shares, inputs=[order_ctx, shares], outputs=order_outputs, concurrency_id="order")
     confirm_btn.click(confirm, inputs=[order_ctx, shares], outputs=order_outputs, concurrency_id="order")
     cancel_btn.click(cancel, inputs=order_ctx, outputs=order_outputs, concurrency_id="order")
+    reset_btn.click(reset_portfolio, outputs=order_outputs, concurrency_id="order")
     demo.load(portfolio_view, outputs=[portfolio_summary, portfolio_table])
 
 
@@ -321,4 +335,5 @@ if __name__ == "__main__":
         server_name="0.0.0.0" if port else None,
         server_port=int(port) if port else None,
         auth=(username, password) if username and password else None,
+        css=CSS,
     )

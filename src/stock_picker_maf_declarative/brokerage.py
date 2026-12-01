@@ -135,9 +135,7 @@ class SimulatedBroker:
 
     # ---- portfolio file -------------------------------------------------------------------------
 
-    def load(self) -> dict:
-        if self.path.exists():
-            return json.loads(self.path.read_text(encoding="utf-8"))
+    def _new_portfolio(self) -> dict:
         return {
             "currency": "USD",
             "starting_cash": self.config.starting_cash,
@@ -145,6 +143,16 @@ class SimulatedBroker:
             "positions": {},
             "orders": [],
         }
+
+    def load(self) -> dict:
+        if self.path.exists():
+            return json.loads(self.path.read_text(encoding="utf-8"))
+        return self._new_portfolio()
+
+    def reset(self) -> None:
+        """Start over: no positions, no order history, cash back to starting_cash. Drops any open previews."""
+        self.previews.clear()
+        self._save(self._new_portfolio())
 
     def _save(self, portfolio: dict) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
