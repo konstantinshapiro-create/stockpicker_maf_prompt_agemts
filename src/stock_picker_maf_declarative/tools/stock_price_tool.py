@@ -9,7 +9,7 @@ logging.getLogger("yfinance").setLevel(logging.CRITICAL)  # errors are returned 
 warnings.filterwarnings("ignore", message=r".*inplace keyword.*")  # pandas deprecation noise from inside yfinance
 
 # Yahoo exchange codes -> readable names, so the agent can tell NYSE from Nasdaq.
-EXCHANGES = {"NYQ": "NYSE", "NMS": "Nasdaq", "NGM": "Nasdaq", "NCM": "Nasdaq", "ASE": "NYSE American"}
+EXCHANGES = {"NYQ": "NYSE", "NMS": "Nasdaq", "NGM": "Nasdaq", "NCM": "Nasdaq", "NAS": "Nasdaq", "ASE": "NYSE American"}
 
 
 def get_stock_price(

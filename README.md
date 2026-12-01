@@ -37,8 +37,8 @@ tools:
 To change an agent's prompt, model or output shape, edit its YAML file. No code changes are needed.
 To change the model provider, set `model.provider` (`OpenAI`, `AzureOpenAI`, `Foundry`, `Anthropic` + `apiType`).
 
-`pipeline.py` adds one guardrail in code. It checks each ticker's exchange and sends non-NYSE picks back to the
-finder, because the model doesn't reliably follow that rule from the prompt alone.
+`pipeline.py` adds one guardrail in code. It checks each ticker's exchange and sends picks that aren't on the
+NYSE or Nasdaq back to the finder, because the model doesn't reliably follow that rule from the prompt alone.
 
 ## Simulated buy (step 4)
 

@@ -50,8 +50,13 @@ MAX_FINDER_RETRIES = 2
 REQUIRED_COMPANY_COUNT = 3
 
 
-def _is_nyse(ticker: str) -> bool:
-    return "Exchange: NYSE." in get_stock_price(ticker)
+ALLOWED_EXCHANGES = ("NYSE", "Nasdaq")
+
+
+def _is_allowed_exchange(ticker: str) -> bool:
+    """True if the ticker is listed on the NYSE or Nasdaq (NYSE American and others don't count)."""
+    info = get_stock_price(ticker)
+    return any(f"Exchange: {name}." in info for name in ALLOWED_EXCHANGES)
 
 
 def _current_price(ticker: str) -> str | None:
@@ -63,7 +68,7 @@ def _current_price(ticker: str) -> str | None:
 def validate_selected_companies(companies: dict) -> list[str]:
     """Return the guardrail violations in the finder's output (empty list = valid).
 
-    Checks: exactly REQUIRED_COMPANY_COUNT companies, no duplicate tickers, every ticker NYSE-listed.
+    Checks: exactly REQUIRED_COMPANY_COUNT companies, no duplicate tickers, every ticker listed on the NYSE or Nasdaq.
     """
     items = companies.get("companies") or []
     tickers = [str(c.get("ticker", "")).strip().upper() for c in items]
@@ -73,10 +78,11 @@ def validate_selected_companies(companies: dict) -> list[str]:
     duplicates = sorted({t for t in tickers if tickers.count(t) > 1})
     if duplicates:
         problems.append(f"Duplicate tickers: {', '.join(duplicates)}. Each company must be different.")
-    rejected = [t for t in dict.fromkeys(tickers) if not t or not _is_nyse(t)]
+    rejected = [t for t in dict.fromkeys(tickers) if not t or not _is_allowed_exchange(t)]
     if rejected:
         problems.append(
-            f"These tickers are not listed on the NYSE: {', '.join(rejected)}. Replace them with NYSE-listed companies."
+            f"These tickers are not listed on the NYSE or Nasdaq: {', '.join(rejected)}. "
+            "Replace them with companies listed on one of those exchanges."
         )
     return problems
 
@@ -147,7 +153,7 @@ async def run_pipeline(
 
     log(f"\n[1/4] Finding trending companies in {sector}...")
     prompt = (
-        f"Today is {today}. Find the top trending companies publicly traded on the NYSE in {sector} "
+        f"Today is {today}. Find the top trending companies publicly traded on the NYSE or Nasdaq in {sector} "
         "by searching the latest news, and get the current stock price for each."
     )
     if seen["found"]:
@@ -156,7 +162,7 @@ async def run_pipeline(
     session = finder.create_session()
     found = await finder.run(prompt, session=session)
     companies = _json(found.text, "trending_company_finder")
-    # The model doesn't reliably follow the count / NYSE rules, so check them in code and send it back.
+    # The model doesn't reliably follow the count / exchange rules, so check them in code and send it back.
     for _ in range(MAX_FINDER_RETRIES):
         problems = validate_selected_companies(companies)
         if not problems:

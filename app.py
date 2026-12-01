@@ -266,7 +266,7 @@ def cancel(preview_id: str | None):
 with gr.Blocks(title="Stock Picker (Microsoft Agent Framework)") as demo:
     gr.Markdown(
         "# Stock Picker\n"
-        "AI agents built with Microsoft Agent Framework find trending NYSE companies in a sector, "
+        "AI agents built with Microsoft Agent Framework find trending NYSE and Nasdaq companies in a sector, "
         "research them, pick the best one and prepare a simulated buy order for you to confirm. "
         "A run takes about 1-2 minutes.\n\n" + DISCLAIMER
     )
